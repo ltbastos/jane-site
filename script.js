@@ -4,8 +4,6 @@
   2) Se a Edge Function /functions/v1/delete-account não existir, crie uma RPC e ajuste o nome em DELETE_RPC_NAME.
 */
 
-const SUPABASE_URL = "COLE_SEU_SUPABASE_URL_AQUI";
-const SUPABASE_ANON_KEY = "COLE_SUA_SUPABASE_ANON_KEY_AQUI";
 
 // Fallback RPC (ex.: funcao SQL delete_user) se a Edge Function não existir.
 const DELETE_RPC_NAME = "delete_user";
@@ -14,13 +12,16 @@ const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON
 const signupForm = document.getElementById("signup-form");
 const loginForm = document.getElementById("login-form");
 const deleteForm = document.getElementById("delete-form");
+const contactForm = document.getElementById("contact-form");
 const signupMessage = document.getElementById("signup-message");
 const loginMessage = document.getElementById("login-message");
 const deleteMessage = document.getElementById("delete-message");
+const contactFormMessage = document.getElementById("contact-form-message");
 const navToggle = document.querySelector(".nav-toggle");
 const navLinks = document.querySelectorAll(".nav-links a");
 const logoImg = document.querySelector(".brand-logo");
 const recoverButton = document.getElementById("recover-password");
+const CONTACT_ENDPOINT = "https://formsubmit.co/ajax/contato@appjane.com";
 
 const hasConfig =
   SUPABASE_URL &&
@@ -301,6 +302,7 @@ setupCarousels();
 setupAccessTabs();
 checkSession();
 setupTabs();
+setupContactForm();
 
 function setMessage(target, message, type) {
   if (!target) {
@@ -545,6 +547,110 @@ function setupTabs() {
         });
       });
     });
+  });
+}
+
+function setupContactForm() {
+  if (!contactForm) {
+    return;
+  }
+
+  contactForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (window.location.protocol === "file:") {
+      setMessage(
+        contactFormMessage,
+        "Para enviar daqui mesmo, abra o site em um servidor local (ex.: Live Server em http://localhost).",
+        "error"
+      );
+      return;
+    }
+
+    const formData = new FormData(contactForm);
+    const name = String(formData.get("name") || "").trim();
+    const email = String(formData.get("email") || "").trim();
+    const message = String(formData.get("message") || "").trim();
+
+    if (!name || !email || !message) {
+      setMessage(contactFormMessage, "Preencha nome, e-mail e mensagem.", "error");
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setMessage(contactFormMessage, "Digite um e-mail válido.", "error");
+      return;
+    }
+
+    setLoading(contactForm, true);
+    setMessage(contactFormMessage, "Enviando mensagem...", "");
+
+    try {
+      const response = await fetch(CONTACT_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          message,
+          _subject: "Novo contato pelo site Jane",
+          _captcha: "false",
+          _template: "table",
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      const sent = data?.success === true || data?.success === "true";
+      const apiMessage = String(data?.message || "");
+
+      if (!response.ok || !sent) {
+        if (apiMessage.toLowerCase().includes("open this page through a web server")) {
+          setMessage(
+            contactFormMessage,
+            "Abra o site via http://localhost (Live Server). Em file:// o envio é bloqueado.",
+            "error"
+          );
+          return;
+        }
+
+        if (
+          apiMessage.toLowerCase().includes("needs activation") ||
+          apiMessage.toLowerCase().includes("activate form")
+        ) {
+          setMessage(
+            contactFormMessage,
+            "Falta ativar o formulario de contato. Abra o e-mail contato@appjane.com, localize a mensagem do FormSubmit e clique em 'Activate Form' (verifique spam).",
+            "error"
+          );
+          return;
+        }
+
+        if (apiMessage) {
+          setMessage(contactFormMessage, apiMessage, "error");
+          return;
+        }
+
+        throw new Error("contact-send-failed");
+      }
+
+      setMessage(
+        contactFormMessage,
+        "Mensagem enviada com sucesso. Em breve entraremos em contato.",
+        "success"
+      );
+      contactForm.reset();
+    } catch (error) {
+      setMessage(
+        contactFormMessage,
+        "Não foi possível enviar agora. Tente novamente em instantes.",
+        "error"
+      );
+    } finally {
+      setLoading(contactForm, false);
+    }
   });
 }
 

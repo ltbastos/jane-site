@@ -1,0 +1,7 @@
+Options -MultiViews
+RewriteEngine On
+
+# Friendly URLs required by App Store metadata.
+RewriteRule ^suporte$ suporte/index.html [L]
+RewriteRule ^privacidade$ privacidade/index.html [L]
+RewriteRule ^termos$ termos/index.html [L]
